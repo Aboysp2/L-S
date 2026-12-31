@@ -39,6 +39,7 @@ header{background:linear-gradient(160deg,#001a47,var(--b) 60%,#0a3d91);border-ra
 #widget .next{background:var(--y);color:var(--b);transform:translateY(-4px)}
 .row{border-radius:14px}button,select{border-radius:12px}
 #mosques small{display:block;line-height:1.6}#mosques a{color:inherit}
+#edit label{display:flex;justify-content:space-between;align-items:center;margin:6px 0}#edit,#editbtn{width:100%;margin-bottom:8px}#favs button{font-size:.9rem}
 </style>
 </head>
 <body>
@@ -46,7 +47,10 @@ header{background:linear-gradient(160deg,#001a47,var(--b) 60%,#0a3d91);border-ra
 <header><h1>لاباركوه صلاة</h1><div id="nextName"></div><div id="count">--:--:--</div><div id="where"></div><div id="widget"></div></header>
 <main>
 <section id="t" class="on">
- <p id="date"></p><div id="list"></div>
+ <div class="tools" id="favs"></div><p id="date"></p><p id="ovnote"></p><div id="list"></div>
+ <button id="editbtn" hidden>تعديل أوقات هذا المسجد</button>
+ <div id="edit" hidden><div id="fields"></div><label>الكود <input type="password" id="code" autocomplete="off"></label>
+ <div class="tools"><button class="p" id="osave">حفظ</button><button id="oreset">العودة للحساب</button></div><p id="emsg"></p></div>
  <div class="tools">
   <button class="p" id="gps">حدد موقعي</button>
   <select id="city" aria-label="المدينة"><option value="">اختر مدينة</option></select>
@@ -91,6 +95,7 @@ let loc=load('loc',CITIES[0]);
 if(loc.n==='موقعي الحالي')loc.gps=true;else if(!loc.gps&&!loc.tz)loc=CITIES.find(c=>c.n===loc.n)||loc;
 const M={mwl:[18,17],egypt:[19.5,17.5],makkah:[18.5,0],fr:[12,12]};
 const R=Math.PI/180,sin=d=>Math.sin(d*R),cos=d=>Math.cos(d*R),tan=d=>Math.tan(d*R),mod=(a,n)=>((a%n)+n)%n;
+let ov=null;
 function times(date){
  const [y,mo,da]=new Intl.DateTimeFormat('en-CA',{timeZone:loc.tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(date).split('-').map(Number);const base=Date.UTC(y,mo-1,da);
  const D=base/864e5+2440587.5-loc.lng/360-2451545;
@@ -100,13 +105,13 @@ function times(date){
  const noon=12-loc.lng/15-eq;
  const H=alt=>Math.acos((sin(alt)-sin(loc.lat)*sin(dec))/(cos(loc.lat)*cos(dec)))/R/15;
  const rise=noon-H(-.833),set=noon+H(-.833),night=24-(set-rise);
- const [fa,ia]=M[$('method').value];
+ const [fa,ia]=M[ov?ov.m:$('method').value];
  let f=noon-H(-fa),i=ia?noon+H(-ia):set+1.5;
  if(!(rise-f<=fa/60*night))f=rise-fa/60*night;
  if(ia&&!(i-set<=ia/60*night))i=set+ia/60*night;
- const asr=noon+H(Math.atan(1/(+$('asr').value+tan(Math.abs(loc.lat-dec))))/R);
+ const asr=noon+H(Math.atan(1/(+(ov?ov.a:$('asr').value)+tan(Math.abs(loc.lat-dec))))/R);
  return [['الفجر',f],['الشروق',rise],['الظهر',noon+1/60],['العصر',asr],['المغرب',set],['العشاء',i]]
-  .map(([n,h])=>[n,new Date(base+Math.round(h*60)*6e4)]);
+  .map(([n,h],i)=>[n,new Date(base+(Math.round(h*60)+(ov?ov.o[i]:0))*6e4)]);
 }
 const hm=d=>isNaN(d)?'—':d.toLocaleTimeString('en-GB',{timeZone:loc.tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 let last='';
@@ -130,7 +135,7 @@ async function ring(n,a){
  try{const r=await navigator.serviceWorker?.getRegistration();r?r.showNotification(title,{body:loc.n,icon:'icon-192.png'}):new Notification(title,{body:loc.n})}catch{}
 }
 // ضع هنا رابط قاعدة Firebase لتظهر المساجد المحفوظة لكل المستخدمين
-const DB_URL='';
+const DB_URL='https://labarkouh-salat-default-rtdb.europe-west1.firebasedatabase.app';
 async function sync(){
  if(!DB_URL)return;
  try{
@@ -170,7 +175,8 @@ function refresh(){
  $('qinfo').textContent=`القبلة من ${loc.n}: ${Math.round(qb)}° من الشمال باتجاه عقارب الساعة`;
  $('qm').style.transform=`rotate(${qb}deg)`;
  const ad=load('addr',{});
- $('mosques').innerHTML=shown.map((m,i)=>`<div class="row"><span>${esc(m.n)}<small><a href="https://www.google.com/maps/search/?api=1&query=${+m.lat},${+m.lng}" target="_blank" rel="noopener">${esc(m.a||ad[key(m)]||'العنوان غير متوفر، اعرضه على الخريطة')}</a></small><small>${m.d.toFixed(1)} كم، ${DIR[Math.round(bearing(loc.lat,loc.lng,m.lat,m.lng)/45)%8]}</small></span><button data-i="${i}">اختيار</button></div>`).join('')||'<p>لا توجد مساجد محفوظة بعد.</p>';
+ $('mosques').innerHTML=shown.map((m,i)=>`<div class="row"><span>${esc(m.n)}<small><a href="https://www.google.com/maps/search/?api=1&query=${+m.lat},${+m.lng}" target="_blank" rel="noopener">${esc(m.a||ad[key(m)]||'العنوان غير متوفر، اعرضه على الخريطة')}</a></small><small>${m.d.toFixed(1)} كم، ${DIR[Math.round(bearing(loc.lat,loc.lng,m.lat,m.lng)/45)%8]}</small></span><span><button data-i="${i}">اختيار</button> <button data-f="${i}" aria-label="مفضلة">${load('favs',[]).some(f=>key(f)===key(m))?'★':'☆'}</button></span></div>`).join('')||'<p>لا توجد مساجد محفوظة بعد.</p>';
+ applyOv();renderFavs();
  last='';tick();
 }
 let busy=false;
@@ -190,7 +196,82 @@ function locate(done){
 }
 $('gps').onclick=()=>locate(()=>$('find').onclick());
 $('city').onchange=e=>{const c=CITIES[e.target.value];if(c){loc=c;save('loc',loc);refresh()}};
-$('mosques').onclick=e=>{const m=shown[e.target.dataset.i];if(!m)return;loc={n:m.n,lat:+m.lat,lng:+m.lng};save('loc',loc);refresh();document.querySelector('nav [data-s=t]').click()};
+const go=m=>{loc={n:m.n,lat:+m.lat,lng:+m.lng,m:true};save('loc',loc);$('edit').hidden=true;refresh();document.querySelector('nav [data-s=t]').click()};
+$('mosques').onclick=e=>{
+ const {i,f}=e.target.dataset;
+ if(i!==undefined&&shown[i])return go(shown[i]);
+ const m=shown[f];if(!m)return;
+ let l=load('favs',[]);
+ if(l.some(x=>key(x)===key(m)))l=l.filter(x=>key(x)!==key(m));
+ else if(l.length<2)l.push({n:m.n,lat:+m.lat,lng:+m.lng});
+ else return alert('يمكنك اختيار مسجدين فقط. أزل أحدهما أولاً.');
+ save('favs',l);refresh();
+};
+function renderFavs(){$('favs').innerHTML=load('favs',[]).map((m,i)=>`<button data-v="${i}">★ ${esc(m.n)}</button>`).join('')}
+$('favs').onclick=e=>{const m=load('favs',[])[e.target.dataset.v];if(m)go(m)};
+const HASH='ec0bf747121fe476adf2935b43315b4b89ff7e6cc6fc93a65216f97f99575677';
+let cur=null;const pulled=new Set();
+const okey=m=>Math.round(m.lat*1e4)+'_'+Math.round(m.lng*1e4);
+function applyOv(){
+ cur=loc.m?loc:loc.gps&&shown[0]?.d<3?shown[0]:shown[0]?.d<.05?shown[0]:null;
+ ov=cur?load('ov',{})[okey(cur)]||null:null;
+ if(ov&&!ov.o.some(x=>x))ov=null;
+ $('editbtn').hidden=!cur;
+ if(!cur)$('edit').hidden=true;
+ $('ovnote').textContent=ov?`✔ أوقات معدلة لهذا المسجد (آخر تحديث ${ov.t})`:'';
+ if(cur)pull(okey(cur));
+}
+async function pull(k){
+ if(!DB_URL||pulled.has(k)||load('pend',{})[k])return;
+ pulled.add(k);
+ try{
+  const r=await fetch(`${DB_URL}/times/${k}/v.json`);if(!r.ok)throw 0;
+  const v=await r.json();if(!v)return;
+  if(M[v.m]&&Array.isArray(v.o)&&v.o.length===6){const all=load('ov',{});all[k]=v;save('ov',all);refresh()}
+ }catch{pulled.delete(k)}
+}
+async function push(){
+ if(!DB_URL)return;
+ for(const [k,body] of Object.entries(load('pend',{}))){
+  try{
+   const r=await fetch(`${DB_URL}/times/${k}.json`,{method:'PUT',body:JSON.stringify(body)});
+   if(r.ok||r.status===401){const p=load('pend',{});delete p[k];save('pend',p);$('emsg').textContent=r.ok?'نُشرت الأوقات لكل المستخدمين.':'رفضت القاعدة الكود، ولم تُنشر الأوقات.'}
+  }catch{}
+ }
+}
+$('editbtn').onclick=()=>{
+ $('edit').hidden=!$('edit').hidden;$('emsg').textContent='';
+ $('fields').innerHTML=times(new Date()).map(([n,d],i)=>i===1?'':`<label>${n}<input type="time" data-t="${i}" value="${hm(d)}"></label>`).join('');
+};
+async function allowed(){
+ const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode($('code').value));
+ const ok=[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')===HASH;
+ if(!ok)$('emsg').textContent='الكود غير صحيح.';
+ return ok;
+}
+async function store(reset){
+ if(!cur||!await allowed())return;
+ const k=okey(cur),v={m:ov?ov.m:$('method').value,a:ov?ov.a:$('asr').value,o:[0,0,0,0,0,0],t:new Date().toISOString().slice(0,10)};
+ if(!reset){
+  const keep=ov;ov=null;
+  const m=$('method').value,a=$('asr').value;$('method').value=v.m;$('asr').value=v.a;
+  const calc=times(new Date());$('method').value=m;$('asr').value=a;ov=keep;
+  const min=t=>+t.slice(0,2)*60+ +t.slice(3);
+  for(const el of $('fields').querySelectorAll('input')){
+   const i=+el.dataset.t,x=el.value?mod(min(el.value)-min(hm(calc[i][1]))+720,1440)-720:NaN;
+   if(!(Math.abs(x)<=120))return $('emsg').textContent='تحقق من الأوقات المدخلة.';
+   v.o[i]=x;
+  }
+ }
+ const all=load('ov',{});all[k]=v;save('ov',all);
+ if(DB_URL){const p=load('pend',{});p[k]={v,k:$('code').value};save('pend',p)}
+ $('code').value='';refresh();
+ $('emsg').textContent=DB_URL?'حُفظت، وتُنشر عند توفر الإنترنت.':'حُفظت على هذا الهاتف فقط. النشر للجميع غير مفعّل بعد.';
+ push();
+}
+$('osave').onclick=()=>store(false);
+$('oreset').onclick=()=>store(true);
+addEventListener('online',()=>{pulled.clear();push();refresh()});
 for(const k of ['method','asr']){$(k).value=load(k,$(k).value);$(k).onchange=()=>{save(k,$(k).value);refresh()}}
 $('find').onclick=async()=>{
  $('msg').textContent='جارٍ البحث…';
@@ -233,7 +314,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on'));
  b.classList.add('on');$(b.dataset.s).classList.add('on');
 });
-refresh();sync();setInterval(tick,1000);
+refresh();sync();push();setInterval(tick,1000);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script>
 </body>
