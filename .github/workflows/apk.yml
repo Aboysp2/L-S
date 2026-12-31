@@ -17,8 +17,21 @@ jobs:
           J=android/app/src/main/java/td/labarakouh/salat
           A=android/app/src/main/assets
           mkdir -p $J $A android/app/src/main/res/drawable
-          cp index.html manifest.json sw.js *.png *.mp3 $A/
-          cp icon-512.png android/app/src/main/res/drawable/icon.png
+          echo "Files in repository:"; find . -type f -not -path './.git/*' -not -path './android/*'
+          if ! find . -name index.html -not -path './android/*' | grep -q .; then
+            for z in $(find . -name '*.zip'); do unzip -o "$z"; done
+          fi
+          P=$(find . -name index.html -not -path './android/*' | head -n 1)
+          if [ -z "$P" ]; then echo "::error::index.html is missing. Upload the app files."; exit 1; fi
+          S=$(dirname "$P")
+          cp "$S/index.html" $A/
+          for f in manifest.json sw.js icon-192.png icon-512.png adhan1.mp3 adhan2.mp3; do
+            F=$(find . -name "$f" -not -path './android/*' | head -n 1)
+            if [ -n "$F" ]; then cp "$F" $A/; else echo "::warning::Missing file: $f"; fi
+          done
+          I=android/app/src/main/res/drawable/icon.png
+          if [ -f $A/icon-512.png ]; then cp $A/icon-512.png $I
+          else echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d > $I; fi
           cat > android/settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
