@@ -32,11 +32,18 @@ nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:var(--b);padd
 nav button{flex:1;background:none;border:0;border-top:5px solid transparent;border-radius:0;color:#fff;padding:14px 4px}
 nav button.on{border-top-color:var(--y);color:var(--y);font-weight:800}
 .row select{padding:6px;font-size:.85rem}footer{max-width:520px;margin:12px auto;padding:14px;text-align:center;line-height:1.8;border-top:4px solid var(--y)}
+header{background:linear-gradient(160deg,#001a47,var(--b) 60%,#0a3d91);border-radius:0 0 26px 26px;box-shadow:0 8px 24px #0004}
+#widget{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:500px;margin:12px auto 0}
+#widget div{background:#ffffff1c;border-radius:14px;padding:9px 2px;font-size:.85rem}
+#widget b{display:block;font-size:1.05rem}
+#widget .next{background:var(--y);color:var(--b);transform:translateY(-4px)}
+.row{border-radius:14px}button,select{border-radius:12px}
+#mosques small{display:block;line-height:1.6}#mosques a{color:inherit}
 </style>
 </head>
 <body>
 <div class="flag"></div>
-<header><h1>لاباركوه صلاة</h1><div id="nextName"></div><div id="count">--:--:--</div><div id="where"></div></header>
+<header><h1>لاباركوه صلاة</h1><div id="nextName"></div><div id="count">--:--:--</div><div id="where"></div><div id="widget"></div></header>
 <main>
 <section id="t" class="on">
  <p id="date"></p><div id="list"></div>
@@ -44,12 +51,12 @@ nav button.on{border-top-color:var(--y);color:var(--y);font-weight:800}
   <button class="p" id="gps">حدد موقعي</button>
   <select id="city" aria-label="المدينة"><option value="">اختر مدينة</option></select>
   <select id="method" aria-label="طريقة الحساب"><option value="mwl">رابطة العالم الإسلامي</option><option value="egypt">الهيئة المصرية</option><option value="makkah">أم القرى</option><option value="fr">فرنسا 12°</option></select>
-  <select id="asr" aria-label="مذهب العصر"><option value="1">العصر: الجمهور</option><option value="2">العصر: الحنفي</option></select>
+  <select id="asr" aria-label="مذهب العصر"><option value="1">المذهب المالكي</option><option value="1.0">المذهب الشافعي</option><option value="1.00">المذهب الحنبلي</option><option value="2">المذهب الحنفي</option></select>
  </div>
  <div class="tools"><select id="voice" aria-label="صوت الأذان"><option value="adhan1">أذان 1</option><option value="adhan2">أذان 2</option><option value="mine">ملف من هاتفي</option></select><button id="pick">اختيار ملف الأذان</button><button id="try">تجربة الأذان</button><button id="stop">إيقاف</button></div>
  <input type="file" id="file" accept="audio/*" hidden>
  <p id="amsg">اختر لكل صلاة: بدون، تنبيه، أو أذان. يعمل ذلك ما دام التطبيق مفتوحاً.</p>
- <p>الأوقات معروضة بتوقيت هاتفك. قارنها بمسجدك وغيّر طريقة الحساب عند الحاجة.</p>
+ <p>أوقات المدن بتوقيتها المحلي، وإحداثياتها تقريبية. قارنها بمسجدك وغيّر طريقة الحساب عند الحاجة.</p>
 </section>
 <section id="m">
  <div class="tools"><button class="p" id="find">بحث عن المساجد</button><button id="add">أنا في مسجد، احفظه</button></div>
@@ -69,18 +76,28 @@ nav button.on{border-top-color:var(--y);color:var(--y);font-weight:800}
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('ls_'+k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem('ls_'+k,JSON.stringify(v))}catch{}};
-const CITIES=[['انجمينا',12.1348,15.0557],['موندو',8.5667,16.0833],['أبشي',13.8292,20.8324],['سار',9.1429,18.3923],['باريس',48.8566,2.3522],['ليون',45.764,4.8357],['مرسيليا',43.2965,5.3698],['القاهرة',30.0444,31.2357],['مكة المكرمة',21.4225,39.8262]];
-let loc=load('loc',{n:'انجمينا',lat:12.1348,lng:15.0557});
+const G=[
+['تشاد','Africa/Ndjamena','انجمينا,12.13,15.06;موندو,8.57,16.08;سار,9.14,18.39;أبشي,13.83,20.83;كيلو,9.31,15.81;كومرا,8.91,17.55;بالا,9.37,14.90;أم تيمان,11.04,20.28;بونغور,10.28,15.37;دوبا,8.66,16.85;أتيا,13.23,18.32;ماو,14.12,15.31;بول,13.47,14.71;مونغو,12.18,18.69;فايا لارجو,17.93,19.10;فادا,17.19,21.58;أمجرس,16.07,22.84;بلتن,14.53,20.92;قوز بيدا,12.23,21.41;ماسينيا,11.40,16.17;ماساكوري,13.00,15.73;موسورو,13.64,16.49;لاي,9.40,16.30;باي,9.45,14.23;بيبيدجا,8.68,16.57;مويسالا,8.34,17.77;كيابي,9.30,18.86;أدري,13.47,22.20;بيلتين الشرقية (قريضة),14.04,22.02;عراضة,15.02,20.67;أم الزبير,14.63,23.08;إريبا,15.05,22.25;بحاي,15.96,22.69;زوار,20.46,16.52;بارداي,21.36,17.00;أوزو,21.83,17.42;سلال,14.85,17.22;نوكو,14.17,14.78;ريغ ريغ,14.19,14.35;باغا سولا,13.53,14.32;جدة,13.00,16.20;بوكورو,12.38,17.05;منقالمي,12.34,19.64;أبو دية,11.46,19.28;أم دام,12.77,20.47;هراز مانغيني,9.92,20.89;بوسو,10.48,16.71;غيلينغديغ,10.92,15.55;فيانغا,10.07,15.17;غونو غايا,9.63,15.51;ليري,9.64,14.22;كيلمي,9.60,15.90;بينويي,8.99,16.33;بايبوكوم,7.74,15.69;غوري,7.95,16.63;دوغيا,12.11,14.73'],
+['السعودية','Asia/Riyadh','مكة المكرمة,21.42,39.83;المدينة المنورة,24.47,39.61;الرياض,24.71,46.68;جدة (السعودية),21.54,39.17'],
+['العالم العربي','Africa/Cairo','القاهرة,30.04,31.24;الإسكندرية,31.20,29.92'],
+['','Africa/Khartoum','الخرطوم,15.50,32.56'],['','Africa/Tripoli','طرابلس,32.89,13.19'],['','Africa/Tunis','تونس,36.81,10.18'],['','Africa/Algiers','الجزائر,36.75,3.06'],['','Africa/Casablanca','الدار البيضاء,33.57,-7.59'],
+['','Asia/Dubai','دبي,25.20,55.27'],['','Asia/Qatar','الدوحة,25.29,51.53'],['','Asia/Kuwait','الكويت,29.38,47.99'],['','Asia/Muscat','مسقط,23.59,58.41'],['','Asia/Aden','صنعاء,15.37,44.19'],['','Asia/Baghdad','بغداد,33.31,44.37'],['','Asia/Damascus','دمشق,33.51,36.29'],['','Asia/Amman','عمّان,31.95,35.93'],['','Asia/Hebron','القدس,31.78,35.23'],['','Asia/Beirut','بيروت,33.89,35.50'],
+['أفريقيا','Africa/Lagos','أبوجا,9.07,7.40;كانو,12.00,8.52;مايدوغوري,11.83,13.15'],['','Africa/Niamey','نيامي,13.51,2.11'],['','Africa/Douala','ياوندي,3.85,11.50;دوالا,4.05,9.77;ماروا,10.59,14.32'],['','Africa/Bangui','بانغي,4.39,18.56'],['','Africa/Dakar','داكار,14.72,-17.47'],['','Africa/Bamako','باماكو,12.64,-8.00'],['','Africa/Nairobi','نيروبي,-1.29,36.82'],
+['أوروبا','Europe/Paris','باريس,48.86,2.35;ليون,45.76,4.84;مرسيليا,43.30,5.37;تولوز,43.60,1.44;ليل,50.63,3.06'],['','Europe/Brussels','بروكسل,50.85,4.35'],['','Europe/London','لندن,51.51,-0.13'],['','Europe/Berlin','برلين,52.52,13.40'],['','Europe/Madrid','مدريد,40.42,-3.70'],['','Europe/Rome','روما,41.90,12.50'],['','Europe/Istanbul','إسطنبول,41.01,28.98'],['','Europe/Moscow','موسكو,55.76,37.62'],
+['آسيا وأمريكا','Asia/Karachi','كراتشي,24.86,67.01'],['','Asia/Kolkata','دلهي,28.61,77.21'],['','Asia/Dhaka','دكا,23.81,90.41'],['','Asia/Jakarta','جاكرتا,-6.21,106.85'],['','Asia/Kuala_Lumpur','كوالالمبور,3.14,101.69'],['','Asia/Shanghai','بكين,39.90,116.41'],['','Asia/Tokyo','طوكيو,35.68,139.69'],['','America/New_York','نيويورك,40.71,-74.01'],['','America/Toronto','مونتريال,45.50,-73.57']];
+const CITIES=[];let grp;
+for(const [g,tz,l] of G){if(g){grp=document.createElement('optgroup');grp.label=g;$('city').append(grp)}for(const c of l.split(';')){const [n,a,b]=c.split(',');grp.append(new Option(n,CITIES.length));CITIES.push({n,lat:+a,lng:+b,tz})}}
+let loc=load('loc',CITIES[0]);
+if(loc.n==='موقعي الحالي')loc.gps=true;else if(!loc.gps&&!loc.tz)loc=CITIES.find(c=>c.n===loc.n)||loc;
 const M={mwl:[18,17],egypt:[19.5,17.5],makkah:[18.5,0],fr:[12,12]};
 const R=Math.PI/180,sin=d=>Math.sin(d*R),cos=d=>Math.cos(d*R),tan=d=>Math.tan(d*R),mod=(a,n)=>((a%n)+n)%n;
 function times(date){
- const y=date.getFullYear(),mo=date.getMonth(),da=date.getDate();
- const D=Date.UTC(y,mo,da)/864e5+2440587.5-loc.lng/360-2451545;
+ const [y,mo,da]=new Intl.DateTimeFormat('en-CA',{timeZone:loc.tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(date).split('-').map(Number);const base=Date.UTC(y,mo-1,da);
+ const D=base/864e5+2440587.5-loc.lng/360-2451545;
  const g=357.529+.98560028*D,q=280.459+.98564736*D,L=q+1.915*sin(g)+.02*sin(2*g),e=23.439-3.6e-7*D;
  const ra=Math.atan2(cos(e)*sin(L),cos(L))/R/15,dec=Math.asin(sin(e)*sin(L))/R;
  const eq=mod(q/15-ra+12,24)-12;
- const tz=-new Date(y,mo,da,12).getTimezoneOffset()/60;
- const noon=12+tz-loc.lng/15-eq;
+ const noon=12-loc.lng/15-eq;
  const H=alt=>Math.acos((sin(alt)-sin(loc.lat)*sin(dec))/(cos(loc.lat)*cos(dec)))/R/15;
  const rise=noon-H(-.833),set=noon+H(-.833),night=24-(set-rise);
  const [fa,ia]=M[$('method').value];
@@ -89,9 +106,9 @@ function times(date){
  if(ia&&!(i-set<=ia/60*night))i=set+ia/60*night;
  const asr=noon+H(Math.atan(1/(+$('asr').value+tan(Math.abs(loc.lat-dec))))/R);
  return [['الفجر',f],['الشروق',rise],['الظهر',noon+1/60],['العصر',asr],['المغرب',set],['العشاء',i]]
-  .map(([n,h])=>[n,new Date(y,mo,da,0,Math.round(h*60))]);
+  .map(([n,h])=>[n,new Date(base+Math.round(h*60)*6e4)]);
 }
-const hm=d=>isNaN(d)?'—':String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+const hm=d=>isNaN(d)?'—':d.toLocaleTimeString('en-GB',{timeZone:loc.tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 let last='';
 const alerts=load('alerts',{});
 const pick=n=>`<select data-p="${n}" aria-label="تنبيه ${n}">${[['','بدون'],['n','تنبيه'],['a','أذان']].map(([v,t])=>`<option value="${v}" ${(alerts[n]||'')===v?'selected':''}>${t}</option>`).join('')}</select>`;
@@ -128,36 +145,52 @@ async function sync(){
 function tick(){
  const now=new Date(),today=times(now);
  let next=today.find(p=>p[0]!=='الشروق'&&p[1]>now);
- if(!next){const t=new Date(now);t.setDate(t.getDate()+1);next=times(t)[0]}
+ if(!next){const t=new Date(+now+864e5);next=times(t)[0]}
  const s=Math.max(0,Math.floor((next[1]-now)/1000));
  $('count').textContent=isNaN(s)?'—':[s/3600,s/60%60,s%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':');
  $('nextName').textContent='الوقت المتبقي لصلاة '+next[0];
  $('where').textContent=loc.n;
  const html=today.map(([n,d])=>`<div class="row ${n===next[0]?'next':''}"><span>${n}</span>${n==='الشروق'?'':pick(n)}<b>${hm(d)}</b></div>`).join('');
  today.forEach(([n,d])=>{const k=d.toDateString()+n,a=alerts[n];if(a&&now-d>=0&&now-d<9e4&&load('fired','')!==k){save('fired',k);ring(n,a)}});
+ $('widget').innerHTML=today.filter(p=>p[0]!=='الشروق').map(([n,d])=>`<div class="${n===next[0]?'next':''}">${n}<b>${hm(d)}</b></div>`).join('');
  if(html!==last)$('list').innerHTML=last=html;
- $('date').textContent=now.toLocaleDateString('ar-u-nu-latn',{weekday:'long',day:'numeric',month:'long'})+' ، '+now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'long',year:'numeric'});
+ $('date').textContent=now.toLocaleDateString('ar-u-nu-latn',{timeZone:loc.tz,weekday:'long',day:'numeric',month:'long'})+' ، '+now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn',{timeZone:loc.tz,day:'numeric',month:'long',year:'numeric'});
 }
 function bearing(a,b,c,d){return mod(Math.atan2(sin(d-b)*cos(c),cos(a)*sin(c)-sin(a)*cos(c)*cos(d-b))/R,360)}
 function km(a,b,c,d){return 12742*Math.asin(Math.sqrt(sin((c-a)/2)**2+cos(a)*cos(c)*sin((d-b)/2)**2))}
 const DIR=['شمال','شمال شرق','شرق','جنوب شرق','جنوب','جنوب غرب','غرب','شمال غرب'];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let shown=[];
+const key=m=>(+m.lat).toFixed(5)+','+(+m.lng).toFixed(5);
 function refresh(){
+ const mine=load('mine',[]);
+ shown=[...mine,...load('shared',[]).filter(x=>!mine.some(m=>m.id===x.id)),...load('mosques',[])].map(m=>({...m,d:km(loc.lat,loc.lng,m.lat,m.lng)})).sort((a,b)=>a.d-b.d).slice(0,30);
+ if(loc.gps)loc.n=shown[0]?.d<3?shown[0].n:'لا يوجد مسجد معروف قريب';
  const qb=bearing(loc.lat,loc.lng,21.4225,39.8262);
  $('qinfo').textContent=`القبلة من ${loc.n}: ${Math.round(qb)}° من الشمال باتجاه عقارب الساعة`;
  $('qm').style.transform=`rotate(${qb}deg)`;
- const all=[...load('mine',[]),...load('shared',[]).filter(x=>!load('mine',[]).some(m=>m.id===x.id)),...load('mosques',[])].map(m=>({...m,d:km(loc.lat,loc.lng,m.lat,m.lng)})).sort((a,b)=>a.d-b.d).slice(0,30);
- $('mosques').innerHTML=all.map(m=>`<div class="row"><span>${esc(m.n)}<br><small>${m.d.toFixed(1)} كم، ${DIR[Math.round(bearing(loc.lat,loc.lng,m.lat,m.lng)/45)%8]}</small></span><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${+m.lat},${+m.lng}" target="_blank" rel="noopener">الطريق</a></div>`).join('')||'<p>لا توجد مساجد محفوظة بعد.</p>';
+ const ad=load('addr',{});
+ $('mosques').innerHTML=shown.map((m,i)=>`<div class="row"><span>${esc(m.n)}<small><a href="https://www.google.com/maps/search/?api=1&query=${+m.lat},${+m.lng}" target="_blank" rel="noopener">${esc(m.a||ad[key(m)]||'العنوان غير متوفر، اعرضه على الخريطة')}</a></small><small>${m.d.toFixed(1)} كم، ${DIR[Math.round(bearing(loc.lat,loc.lng,m.lat,m.lng)/45)%8]}</small></span><button data-i="${i}">اختيار</button></div>`).join('')||'<p>لا توجد مساجد محفوظة بعد.</p>';
  last='';tick();
+}
+let busy=false;
+async function addresses(){
+ if(busy||!navigator.onLine)return;busy=true;
+ for(const m of shown.slice(0,5)){
+  const ad=load('addr',{});if(m.a||ad[key(m)])continue;
+  try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=ar,fr&lat=${+m.lat}&lon=${+m.lng}`);if(!r.ok)break;const j=await r.json();if(j.display_name){ad[key(m)]=j.display_name;save('addr',ad);refresh()}}catch{break}
+  await new Promise(r=>setTimeout(r,1500));
+ }
+ busy=false;
 }
 function locate(done){
  if(!navigator.geolocation)return alert('تحديد الموقع غير متاح، اختر مدينة.');
- navigator.geolocation.getCurrentPosition(p=>{loc={n:'موقعي الحالي',lat:p.coords.latitude,lng:p.coords.longitude};save('loc',loc);refresh();done&&done()},
+ navigator.geolocation.getCurrentPosition(p=>{loc={gps:true,n:'',lat:p.coords.latitude,lng:p.coords.longitude};save('loc',loc);refresh();done&&done()},
   ()=>alert('تعذر تحديد الموقع. فعّل GPS واسمح للتطبيق، أو اختر مدينة.'),{enableHighAccuracy:true,timeout:30000});
 }
-$('gps').onclick=()=>locate();
-CITIES.forEach((c,i)=>$('city').add(new Option(c[0],i)));
-$('city').onchange=e=>{const c=CITIES[e.target.value];if(c){loc={n:c[0],lat:c[1],lng:c[2]};save('loc',loc);refresh()}};
+$('gps').onclick=()=>locate(()=>$('find').onclick());
+$('city').onchange=e=>{const c=CITIES[e.target.value];if(c){loc=c;save('loc',loc);refresh()}};
+$('mosques').onclick=e=>{const m=shown[e.target.dataset.i];if(!m)return;loc={n:m.n,lat:+m.lat,lng:+m.lng};save('loc',loc);refresh();document.querySelector('nav [data-s=t]').click()};
 for(const k of ['method','asr']){$(k).value=load(k,$(k).value);$(k).onchange=()=>{save(k,$(k).value);refresh()}}
 $('find').onclick=async()=>{
  $('msg').textContent='جارٍ البحث…';
@@ -165,8 +198,8 @@ $('find').onclick=async()=>{
  try{
   const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query));
   if(!r.ok)throw 0;
-  const list=(await r.json()).elements.map(e=>({n:e.tags?.['name:ar']||e.tags?.name||'مسجد',lat:e.lat??e.center.lat,lng:e.lon??e.center.lon}));
-  save('mosques',list);refresh();$('msg').textContent=`وُجد ${list.length} مسجد في دائرة 20 كم.`;
+  const list=(await r.json()).elements.map(e=>({n:e.tags?.['name:ar']||e.tags?.name||'مسجد',a:['addr:housenumber','addr:street','addr:suburb','addr:city'].map(k=>e.tags?.[k]).filter(Boolean).join('، '),lat:e.lat??e.center.lat,lng:e.lon??e.center.lon}));
+  save('mosques',list);refresh();$('msg').textContent=`وُجد ${list.length} مسجد في دائرة 20 كم.`;addresses();
  }catch{$('msg').textContent='تعذر البحث. تأكد من الإنترنت وحاول مرة أخرى.'}
 };
 $('add').onclick=()=>locate(()=>{
